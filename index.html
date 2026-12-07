@@ -155,9 +155,8 @@
   </div>
 
 <script>
-  // Nayi API Key (bina share ki hui) ko 2 parts mein split karke paste karein:
-  const k1 =AQ.Ab8RN6LCXTc6rd5e_m3Z "YAHAN_PEHLE_24_LETTERS_PASTE_KAREIN";
-  const k2 =hD-1BnMqOsjN2CQQd3dVe7JXVgC6NQ "YAHAN_BAAKI_LETTERS_PASTE_KAREIN";
+  const k1 = "AQ.Ab8RN6LCXTc6rd5e_m3Z";
+  const k2 = "hD-1BnMqOsjN2CQQd3dVe7JXVgC6NQ";
   const GEMINI_API_KEY = k1 + k2;
 
   const ESP32_IP = "http://192.168.43.105";
@@ -279,11 +278,6 @@
   }
 
   async function analyzeScene(userPrompt) {
-    if (GEMINI_API_KEY.includes("YAHAN_PEHLE")) {
-      speak("Code mein apni nayi API key paste karein.");
-      return;
-    }
-
     speak("Dekh raha hoon...");
 
     const mode = document.getElementById('camMode').value;
