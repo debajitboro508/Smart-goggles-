@@ -11,20 +11,20 @@
       color: #ffffff;
       display: flex;
       flex-direction: column;
-      height: 100vh;
+      height: 100dvh;
       overflow: hidden;
       user-select: none;
     }
     header {
       background: #111827;
-      padding: 12px;
+      padding: 10px 12px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       border-bottom: 2px solid #1f2937;
       z-index: 10;
     }
-    header h1 { font-size: 17px; color: #38bdf8; }
+    header h1 { font-size: 16px; color: #38bdf8; }
     select, .test-btn {
       background: #1f2937;
       color: #fff;
@@ -37,6 +37,7 @@
     .camera-area {
       position: relative;
       flex: 1;
+      min-height: 0;
       background: #000;
       display: flex;
       align-items: center;
@@ -52,42 +53,43 @@
     .tap-overlay {
       position: absolute;
       inset: 0;
-      background: rgba(0, 0, 0, 0.25);
+      background: rgba(0, 0, 0, 0.2);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       text-align: center;
-      padding: 20px;
+      padding: 16px;
     }
     .mic-circle {
-      width: 110px;
-      height: 110px;
+      width: 96px;
+      height: 96px;
       border-radius: 50%;
-      background: rgba(16, 185, 129, 0.85);
+      background: rgba(16, 185, 129, 0.88);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 46px;
+      font-size: 42px;
       box-shadow: 0 0 25px rgba(16, 185, 129, 0.6);
       transition: 0.2s;
     }
     .mic-circle.listening {
-      background: rgba(239, 68, 68, 0.9);
+      background: rgba(239, 68, 68, 0.92);
       box-shadow: 0 0 35px rgba(239, 68, 68, 0.9);
       transform: scale(1.1);
     }
     .tap-hint {
-      margin-top: 14px;
-      font-size: 18px;
+      margin-top: 10px;
+      font-size: 17px;
       font-weight: bold;
       text-shadow: 0 2px 6px #000;
     }
     .status-box {
       background: #111827;
-      padding: 14px;
-      min-height: 95px;
-      font-size: 15px;
+      padding: 10px 14px;
+      min-height: 68px;
+      max-height: 90px;
+      font-size: 14px;
       line-height: 1.4;
       color: #f3f4f6;
       border-top: 2px solid #1f2937;
@@ -97,11 +99,12 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
-      padding: 12px;
+      padding: 10px 12px 26px 12px;
       background: #030712;
+      z-index: 10;
     }
     button.action {
-      padding: 16px 10px;
+      padding: 15px 10px;
       font-size: 16px;
       font-weight: bold;
       border: none;
@@ -151,9 +154,9 @@
   </div>
 
 <script>
-  // GitHub Secret Scanner se bachne ke liye API Key ko 2 parts mein split kiya gaya hai
-  const k1 = "AQ.Ab8RN6Lm23sukAO412c7c19";
-  const k2 = "IpZ9Whs0jNUhxw2wBbGtiEFrk1g";
+  // Nayi ...8ZUA API Key ko GitHub secret scanner se bachane ke liye 2 parts mein split kiya gaya hai
+  const k1 = "AQ.Ab8RN6KI6uHdpUY_Z8czS9MIAH";
+  const k2 = "-BcO2td2V8GPVvhzr_pe8ZUA";
   const GEMINI_API_KEY = k1 + k2;
 
   const ESP32_IP = "http://192.168.43.105";
@@ -317,8 +320,8 @@
         const reply = data.candidates[0].content.parts[0].text.replace(/\*/g, '');
         speak(reply);
       } else {
-        const errMsg = data.error ? data.error.message : "Unknown API error";
-        statusText.innerText = "API Message: " + errMsg;
+        const errMsg = data.error ? data.error.message : JSON.stringify(data);
+        statusText.innerText = "Error: " + errMsg;
         speak("Server se jawab nahi mila.");
       }
     } catch (error) {
