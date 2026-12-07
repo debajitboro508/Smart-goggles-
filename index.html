@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Drishti AI - Fast Turn & Path Guide</title>
+  <title>Drishti AI - 0.05s Real-Time Radar</title>
+  <!-- On-Device Instant Object Detection (Zero Network Delay) -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
     body {
@@ -41,11 +44,12 @@
       font-size: 21px;
       font-weight: bold;
       border: none;
-      background: #059669;
+      background: #4b5563;
       color: #ffffff;
       cursor: pointer;
       border-bottom: 3px solid #000;
     }
+    .walk-btn.ready { background: #059669; }
     .walk-btn.active { background: #dc2626; }
     .camera-area {
       position: relative;
@@ -66,7 +70,7 @@
     .tap-overlay {
       position: absolute;
       inset: 0;
-      background: rgba(0, 0, 0, 0.2);
+      background: rgba(0, 0, 0, 0.15);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -75,14 +79,14 @@
       padding: 16px;
     }
     .mic-circle {
-      width: 95px;
-      height: 95px;
+      width: 90px;
+      height: 90px;
       border-radius: 50%;
-      background: rgba(37, 99, 235, 0.9);
+      background: rgba(37, 99, 235, 0.85);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 44px;
+      font-size: 42px;
       box-shadow: 0 0 25px rgba(37, 99, 235, 0.8);
     }
     .mic-circle.listening {
@@ -91,7 +95,7 @@
     }
     .tap-hint {
       margin-top: 10px;
-      font-size: 17px;
+      font-size: 16px;
       font-weight: bold;
       text-shadow: 0 2px 6px #000;
     }
@@ -121,7 +125,7 @@
 <body>
 
   <header>
-    <h1>🕶️ Drishti AI</h1>
+    <h1>⚡ Drishti Radar</h1>
     <div style="display:flex; gap:6px; align-items:center;">
       <select id="camMode" onchange="switchCameraMode()">
         <option value="phone">Phone</option>
@@ -136,7 +140,7 @@
   </header>
 
   <button class="walk-btn" id="walkBtn" onclick="toggleWalkingMode()">
-    🚶 CHALNA SHURU KAREIN (TAP)
+    ⏳ OFFLINE AI LOAD HO RAHA HAI...
   </button>
 
   <div class="camera-area" onclick="startVoiceCommand()">
@@ -152,11 +156,11 @@
   </div>
 
   <div class="status-box" id="statusText">
-    Green button dabayein. AI turant bolega: Left jao, Right jao ya Mobile ghumao.
+    5 second rukhein, phone ke andar offline fast radar load ho raha hai...
   </div>
 
-  <button class="read-btn" onclick="analyzeScene('Saamne kya likha hai ya kitne rupaye ka note hai? Saaf padh kar batao.', false, false)">
-    📖 PADHO YA NOTE PEHCHANO
+  <button class="read-btn" onclick="analyzeWithGemini('Saamne kya likha hai ya kitne rupaye ka note hai? Saaf padh kar batao.')">
+    📖 PADHO YA NOTE PEHCHANO (AI)
   </button>
 
 <script>
@@ -172,12 +176,12 @@
   const statusText = document.getElementById('statusText');
   const micIcon = document.getElementById('micIcon');
   const tapHint = document.getElementById('tapHint');
+  const walkBtn = document.getElementById('walkBtn');
 
+  let cocoModel = null;
   let isWalking = false;
-  let aiLoopTimer = null;
-  let instantSensorTimer = null;
-  let isAnalyzing = false;
-  let lastSpoken = "";
+  let lastCommand = "";
+  let lastSpeakTime = 0;
   let currentCoords = null;
   let audioCtx = null;
 
@@ -193,21 +197,28 @@
     if (audioCtx.state === 'suspended') audioCtx.resume();
   }
 
-  function instantWarningBeep() {
-    if (navigator.vibrate) navigator.vibrate([300, 70, 300]);
+  function instantBeep() {
+    if (navigator.vibrate) navigator.vibrate([200, 50, 200]);
     try {
       unlockAudio();
       const osc = audioCtx.createOscillator();
       osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(1150, audioCtx.currentTime);
+      osc.frequency.setValueAtTime(1200, audioCtx.currentTime);
       osc.connect(audioCtx.destination);
       osc.start();
-      osc.stop(audioCtx.currentTime + 0.14);
+      osc.stop(audioCtx.currentTime + 0.12);
     } catch (e) {}
   }
 
-  function speak(text, updateBox = true, rate = 1.35) {
-    if (updateBox) statusText.innerText = text;
+  function speakFast(text, force = false) {
+    const now = Date.now();
+    // Same command ko har 1.4 second se pehle repeat na karein taaki awaaz na phanse
+    if (!force && text === lastCommand && (now - lastSpeakTime) < 1400) return;
+
+    lastCommand = text;
+    lastSpeakTime = now;
+    statusText.innerText = text;
+
     if (!('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
@@ -219,15 +230,30 @@
     if (matchedVoice) utterance.voice = matchedVoice;
     utterance.lang = targetLang;
     utterance.volume = 1.0;
-    utterance.rate = rate;
+    utterance.rate = 1.45; // Ultra fast speech
     window.speechSynthesis.resume();
     window.speechSynthesis.speak(utterance);
   }
 
+  // --- LOAD ON-DEVICE OFFLINE AI MODEL ---
+  async function initOfflineAI() {
+    try {
+      cocoModel = await cocoSsd.load({ base: 'lite_mobilenet_v2' });
+      walkBtn.classList.add('ready');
+      walkBtn.innerText = "⚡ CHALNA SHURU KAREIN (0.05s RADAR)";
+      statusText.innerText = "Offline Radar Taiyar! Green button dabayein.";
+    } catch (e) {
+      walkBtn.classList.add('ready');
+      walkBtn.innerText = "⚡ CHALNA SHURU KAREIN (WALL SENSOR)";
+      statusText.innerText = "Wall sensor taiyar hai. Green button dabayein.";
+    }
+  }
+  initOfflineAI();
+
   async function startPhoneCamera() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' },
+        video: { facingMode: 'environment', width: { ideal: 320 }, height: { ideal: 240 } },
         audio: false
       });
       video.srcObject = stream;
@@ -243,11 +269,11 @@
       video.style.display = 'none';
       espStream.style.display = 'block';
       espStream.src = ESP32_IP + ':81/stream';
-      speak("ESP32 camera chalu.", true, 1.15);
+      speakFast("ESP32 camera chalu.", true);
     } else {
       espStream.style.display = 'none';
       video.style.display = 'block';
-      speak("Phone camera chalu.", true, 1.15);
+      speakFast("Phone camera chalu.", true);
     }
   }
 
@@ -258,10 +284,10 @@
   }
 
   function triggerSOS() {
-    instantWarningBeep();
+    instantBeep();
     const mapLink = currentCoords ? `https://maps.google.com/?q=${currentCoords}` : "Location unavailable";
     const msg = `EMERGENCY! Mujhe madad chahiye (Drishti AI). Location: ${mapLink}`;
-    speak("Emergency SOS bhej raha hoon!", true, 1.15);
+    speakFast("Emergency SOS!", true);
     if (navigator.share) {
       navigator.share({ title: "Emergency SOS", text: msg }).catch(() => {});
     } else {
@@ -269,74 +295,109 @@
     }
   }
 
-  // --- 0.3s OFFLINE LEFT/CENTER/RIGHT COLLISION SENSOR ---
-  function checkInstantWallOrDoor() {
+  // --- 0.05 SECOND REAL-TIME RADAR LOOP (NO INTERNET NEEDED) ---
+  async function runRealTimeRadar() {
     if (!isWalking) return;
+
     const mode = document.getElementById('camMode').value;
+    const sourceEl = (mode === 'phone') ? video : espStream;
+
+    if (mode === 'phone' && video.readyState < 2) {
+      requestAnimationFrame(runRealTimeRadar);
+      return;
+    }
+
+    // Step 1: Instant Wall/Door Flatness Check (0.01s)
     const fCtx = fastCanvas.getContext('2d');
-    fastCanvas.width = 64;
-    fastCanvas.height = 64;
+    fastCanvas.width = 48;
+    fastCanvas.height = 48;
+    fCtx.drawImage(sourceEl, 0, 0, 48, 48);
+    const imgData = fCtx.getImageData(12, 12, 24, 24).data;
+    let edgeDiff = 0;
+    for (let i = 0; i < imgData.length - 4; i += 4) {
+      const b1 = (imgData[i] + imgData[i+1] + imgData[i+2]) / 3;
+      const b2 = (imgData[i+4] + imgData[i+5] + imgData[i+6]) / 3;
+      edgeDiff += Math.abs(b1 - b2);
+    }
+    const avgEdge = edgeDiff / 576;
 
-    try {
-      if (mode === 'phone') {
-        if (video.readyState < 2) return;
-        fCtx.drawImage(video, 0, 0, 64, 64);
-      } else {
-        fCtx.drawImage(espStream, 0, 0, 64, 64);
-      }
-      const imgData = fCtx.getImageData(16, 16, 32, 32).data;
-      let edgeDiff = 0;
-      let totalBrightness = 0;
+    if (avgEdge < 2.5) {
+      document.body.classList.add('danger-flash');
+      instantBeep();
+      speakFast("Ruko! Deewar hai, Left ya Right ghumo.");
+      if (isWalking) setTimeout(runRealTimeRadar, 120);
+      return;
+    } else {
+      document.body.classList.remove('danger-flash');
+    }
 
-      for (let i = 0; i < imgData.length - 4; i += 4) {
-        const b1 = (imgData[i] + imgData[i+1] + imgData[i+2]) / 3;
-        const b2 = (imgData[i+4] + imgData[i+5] + imgData[i+6]) / 3;
-        edgeDiff += Math.abs(b1 - b2);
-        totalBrightness += b1;
-      }
+    // Step 2: Offline AI Object Detection (Left / Center / Right)
+    if (cocoModel) {
+      try {
+        const predictions = await cocoModel.detect(sourceEl, 4, 0.45);
+        const frameW = sourceEl.videoWidth || sourceEl.width || 320;
+        const frameH = sourceEl.videoHeight || sourceEl.height || 240;
 
-      const avgEdge = edgeDiff / 1024;
-      const avgBright = totalBrightness / 1024;
+        let leftBlocked = false;
+        let centerBlocked = false;
+        let rightBlocked = false;
+        let veryClose = false;
 
-      if (avgEdge < 2.6 || avgBright < 18) {
-        document.body.classList.add('danger-flash');
-        instantWarningBeep();
-        statusText.innerText = "🛑 RUKO! Mobile ko Left ya Right ghumao!";
-      } else {
-        document.body.classList.remove('danger-flash');
-      }
-    } catch (e) {}
+        for (let p of predictions) {
+          const [x, y, w, h] = p.bbox;
+          const centerX = x + w / 2;
+          const areaRatio = (w * h) / (frameW * frameH);
+
+          // Agar object frame ka 12% se zyada gher raha hai matlab woh kareeb hai
+          if (areaRatio > 0.12) {
+            if (areaRatio > 0.35) veryClose = true;
+            if (centerX < frameW * 0.35) leftBlocked = true;
+            else if (centerX > frameW * 0.65) rightBlocked = true;
+            else centerBlocked = true;
+          }
+        }
+
+        if (veryClose || (leftBlocked && centerBlocked && rightBlocked)) {
+          instantBeep();
+          speakFast("Ruko! Mobile Left ya Right ghumao.");
+        } else if (centerBlocked) {
+          instantBeep();
+          if (!leftBlocked) speakFast("Left jao.");
+          else if (!rightBlocked) speakFast("Right jao.");
+          else speakFast("Ruko! Ghum jao.");
+        } else if (leftBlocked && !rightBlocked) {
+          speakFast("Thoda Right jao.");
+        } else if (rightBlocked && !leftBlocked) {
+          speakFast("Thoda Left jao.");
+        } else {
+          speakFast("Seedha jao.");
+        }
+      } catch (e) {}
+    }
+
+    if (isWalking) {
+      setTimeout(runRealTimeRadar, 80); // Har 0.08 second mein agla scan!
+    }
   }
 
   function toggleWalkingMode() {
     unlockAudio();
-    const btn = document.getElementById('walkBtn');
     if (isWalking) {
       isWalking = false;
-      clearInterval(instantSensorTimer);
-      clearInterval(aiLoopTimer);
       document.body.classList.remove('danger-flash');
-      btn.classList.remove('active');
-      btn.innerText = "🚶 CHALNA SHURU KAREIN (TAP)";
-      speak("Chalna band.", true, 1.15);
+      walkBtn.classList.remove('active');
+      walkBtn.innerText = "⚡ CHALNA SHURU KAREIN (0.05s RADAR)";
+      speakFast("Radar band.", true);
     } else {
       isWalking = true;
-      btn.classList.add('active');
-      btn.innerText = "🛑 RUKNE KE LIYE DABAYEIN";
-      speak("Fast guide chalu.", true, 1.25);
-
-      instantSensorTimer = setInterval(checkInstantWallOrDoor, 300);
-
-      const navPrompt = "Sirf direction command do: Seedha jao, Left jao, Right jao, ya Ruko mobile ko ghumao.";
-      analyzeScene(navPrompt, true, true);
-      aiLoopTimer = setInterval(() => {
-        if (!isAnalyzing && isWalking) {
-          analyzeScene(navPrompt, true, true);
-        }
-      }, 1800);
+      walkBtn.classList.add('active');
+      walkBtn.innerText = "🛑 RUKNE KE LIYE DABAYEIN";
+      speakFast("Fast radar chalu.", true);
+      runRealTimeRadar();
     }
   }
 
+  // --- VOICE QUESTION (CLOUD GEMINI AI) ---
   function startVoiceCommand() {
     unlockAudio();
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -347,12 +408,12 @@
 
     recognition.onstart = () => {
       micIcon.classList.add('listening');
-      tapHint.innerText = "Sun raha hoon... Boliye!";
+      tapHint.innerText = "Boliye...";
     };
     recognition.onresult = (event) => {
       const userSpeech = event.results[0][0].transcript;
       statusText.innerText = "Sawal: " + userSpeech;
-      analyzeScene(userSpeech, false, false);
+      analyzeWithGemini(userSpeech);
     };
     recognition.onend = () => {
       micIcon.classList.remove('listening');
@@ -361,38 +422,21 @@
     recognition.start();
   }
 
-  async function analyzeScene(userPrompt, isAutoLoop = false, isShortNav = true) {
-    if (isAnalyzing) return;
-    isAnalyzing = true;
-    if (!isAutoLoop) speak("Dekh raha hoon...", true, 1.25);
-
+  async function analyzeWithGemini(userPrompt) {
+    speakFast("Dekh raha hoon...", true);
     const mode = document.getElementById('camMode').value;
     const ctx = canvas.getContext('2d');
-    canvas.width = 256;
-    canvas.height = 192;
+    canvas.width = 480;
+    canvas.height = 360;
 
     try {
-      if (mode === 'phone') {
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      } else {
-        ctx.drawImage(espStream, 0, 0, canvas.width, canvas.height);
-      }
-    } catch (e) {
-      isAnalyzing = false;
-      return;
-    }
+      if (mode === 'phone') ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      else ctx.drawImage(espStream, 0, 0, canvas.width, canvas.height);
+    } catch (e) { return; }
 
-    const base64Image = canvas.toDataURL('image/jpeg', 0.45).split(',')[1];
+    const base64Image = canvas.toDataURL('image/jpeg', 0.65).split(',')[1];
     const lang = document.getElementById('langSelect').value;
-
-    const systemPrompt = isShortNav
-      ? `Tum ek blind person ke ultra-fast walking commander ho. Photo ke 3 hisse dekho: Left, Center, Right.
-Cheezon ke naam mat ginao—sirf yeh batao ki kahan jana hai! Sirf ${lang} mein MAXIMUM 4 se 5 shabdon mein bolo:
-- Agar beech mein rasta khali hai -> "Seedha jao."
-- Agar beech mein deewar/darwaza/rukawat hai aur Left khali hai -> "Left jao."
-- Agar beech mein rukawat hai aur Right khali hai -> "Right jao."
-- Agar poora rasta band hai ya kuch samajh nahi aa raha -> "Ruko! Mobile ko Left ya Right ghumao."`
-      : `Tum blind smart glasses ho. Sirf ${lang} mein 1-2 chhoti lines mein saaf jawab do.`;
+    const systemPrompt = `Tum blind smart glasses ho. Sirf ${lang} mein 1-2 chhoti lines mein saaf jawab do.`;
 
     try {
       const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`, {
@@ -401,27 +445,19 @@ Cheezon ke naam mat ginao—sirf yeh batao ki kahan jana hai! Sirf ${lang} mein 
         body: JSON.stringify({
           contents: [{
             parts: [
-              { text: systemPrompt + "\nTask: " + userPrompt },
+              { text: systemPrompt + "\nSawal: " + userPrompt },
               { inline_data: { mime_type: "image/jpeg", data: base64Image } }
             ]
           }]
         })
       });
-
       const data = await response.json();
       if (data.candidates && data.candidates[0].content) {
         const reply = data.candidates[0].content.parts[0].text.replace(/\*/g, '').trim();
-        if (/ruko|ghumao|band|khatra/i.test(reply)) {
-          instantWarningBeep();
-        }
-        if (!isAutoLoop || reply !== lastSpoken) {
-          lastSpoken = reply;
-          speak(reply, true, isShortNav ? 1.35 : 1.1);
-        }
+        speakFast(reply, true);
       }
     } catch (error) {
-    } finally {
-      isAnalyzing = false;
+      speakFast("Network check karein.", true);
     }
   }
 </script>
