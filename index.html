@@ -87,13 +87,14 @@
     .status-box {
       background: #111827;
       padding: 10px 14px;
-      min-height: 68px;
-      max-height: 90px;
-      font-size: 14px;
+      min-height: 75px;
+      max-height: 105px;
+      font-size: 13px;
       line-height: 1.4;
       color: #f3f4f6;
       border-top: 2px solid #1f2937;
       overflow-y: auto;
+      user-select: text;
     }
     .quick-bar {
       display: grid;
@@ -154,9 +155,9 @@
   </div>
 
 <script>
-  // Nayi ...8ZUA API Key ko GitHub secret scanner se bachane ke liye 2 parts mein split kiya gaya hai
-  const k1 = "AQ.Ab8RN6KI6uHdpUY_Z8czS9MIAH";
-  const k2 = "-BcO2td2V8GPVvhzr_pe8ZUA";
+  // Nayi API Key (bina share ki hui) ko 2 parts mein split karke paste karein:
+  const k1 =AQ.Ab8RN6LCXTc6rd5e_m3Z "YAHAN_PEHLE_24_LETTERS_PASTE_KAREIN";
+  const k2 =hD-1BnMqOsjN2CQQd3dVe7JXVgC6NQ "YAHAN_BAAKI_LETTERS_PASTE_KAREIN";
   const GEMINI_API_KEY = k1 + k2;
 
   const ESP32_IP = "http://192.168.43.105";
@@ -177,8 +178,8 @@
     speechSynthesis.onvoiceschanged = loadVoices;
   }
 
-  function speak(text) {
-    statusText.innerText = text;
+  function speak(text, updateBox = true) {
+    if (updateBox) statusText.innerText = text;
     if (!('speechSynthesis' in window)) return;
 
     window.speechSynthesis.cancel();
@@ -266,7 +267,7 @@
 
     recognition.onerror = (e) => {
       statusText.innerText = "Mic Error: " + e.error;
-      speak("Awaaz nahi aayi, screen touch karke dobara bolein.");
+      speak("Awaaz nahi aayi, screen touch karke dobara bolein.", false);
     };
 
     recognition.onend = () => {
@@ -278,6 +279,11 @@
   }
 
   async function analyzeScene(userPrompt) {
+    if (GEMINI_API_KEY.includes("YAHAN_PEHLE")) {
+      speak("Code mein apni nayi API key paste karein.");
+      return;
+    }
+
     speak("Dekh raha hoon...");
 
     const mode = document.getElementById('camMode').value;
@@ -321,12 +327,12 @@
         speak(reply);
       } else {
         const errMsg = data.error ? data.error.message : JSON.stringify(data);
-        statusText.innerText = "Error: " + errMsg;
-        speak("Server se jawab nahi mila.");
+        statusText.innerText = "API Error: " + errMsg;
+        speak("Server se jawab nahi mila.", false);
       }
     } catch (error) {
       statusText.innerText = "Network Error: " + error.message;
-      speak("Internet connection check karein.");
+      speak("Internet connection check karein.", false);
     }
   }
 </script>
