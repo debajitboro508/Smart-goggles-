@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Drishti AI - Smart Glasses</title>
+  <title>Drishti AI - Complete Smart Glasses</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
     body {
@@ -15,25 +15,38 @@
       overflow: hidden;
       user-select: none;
     }
+    body.sos-flash {
+      animation: flashRed 0.4s infinite;
+    }
+    @keyframes flashRed {
+      0%, 100% { background: #000000; }
+      50% { background: #991b1b; }
+    }
     header {
       background: #111827;
-      padding: 10px 12px;
+      padding: 8px 10px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       border-bottom: 2px solid #1f2937;
       z-index: 10;
+      gap: 4px;
     }
-    header h1 { font-size: 16px; color: #38bdf8; }
-    select, .test-btn {
+    header h1 { font-size: 15px; color: #38bdf8; white-space: nowrap; }
+    select, .top-btn {
       background: #1f2937;
       color: #fff;
       border: 1px solid #374151;
-      padding: 6px 8px;
+      padding: 5px 6px;
       border-radius: 6px;
-      font-size: 12px;
+      font-size: 11px;
     }
-    .test-btn { background: #d97706; border: none; font-weight: bold; }
+    .sound-btn { background: #d97706; border: none; font-weight: bold; }
+    .sos-btn { background: #dc2626; border: none; font-weight: bold; animation: pulse 1.5s infinite; }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
     .camera-area {
       position: relative;
       flex: 1;
@@ -53,23 +66,23 @@
     .tap-overlay {
       position: absolute;
       inset: 0;
-      background: rgba(0, 0, 0, 0.2);
+      background: rgba(0, 0, 0, 0.22);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       text-align: center;
-      padding: 16px;
+      padding: 12px;
     }
     .mic-circle {
-      width: 90px;
-      height: 90px;
+      width: 82px;
+      height: 82px;
       border-radius: 50%;
       background: rgba(16, 185, 129, 0.88);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 40px;
+      font-size: 36px;
       box-shadow: 0 0 25px rgba(16, 185, 129, 0.6);
       transition: 0.2s;
     }
@@ -79,52 +92,68 @@
       transform: scale(1.1);
     }
     .tap-hint {
-      margin-top: 10px;
-      font-size: 16px;
+      margin-top: 8px;
+      font-size: 15px;
       font-weight: bold;
       text-shadow: 0 2px 6px #000;
     }
+    .gps-strip {
+      background: #0f172a;
+      padding: 4px 10px;
+      font-size: 11px;
+      color: #93c5fd;
+      display: flex;
+      justify-content: space-between;
+      border-top: 1px solid #1e293b;
+    }
     .status-box {
       background: #111827;
-      padding: 10px 14px;
-      min-height: 75px;
-      max-height: 105px;
-      font-size: 14px;
+      padding: 8px 12px;
+      min-height: 64px;
+      max-height: 90px;
+      font-size: 13px;
       line-height: 1.4;
       color: #f3f4f6;
-      border-top: 2px solid #1f2937;
+      border-top: 1px solid #1f2937;
       overflow-y: auto;
       user-select: text;
     }
-    .quick-bar {
+    .control-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 8px;
-      padding: 10px 10px 26px 10px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+      padding: 8px 10px 24px 10px;
       background: #030712;
       z-index: 10;
     }
     button.action {
-      padding: 14px 6px;
-      font-size: 14px;
+      padding: 12px 4px;
+      font-size: 12px;
       font-weight: bold;
       border: none;
-      border-radius: 12px;
+      border-radius: 10px;
       color: #fff;
       cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
     }
-    .btn-road { background: #2563eb; }
+    .btn-obstacle { background: #2563eb; }
     .btn-auto { background: #059669; }
-    .btn-auto.active { background: #dc2626; }
-    .btn-read { background: #7c3aed; }
+    .btn-auto.active { background: #b91c1c; }
+    .btn-gps { background: #0284c7; }
+    .btn-text { background: #7c3aed; }
+    .btn-money { background: #c026d3; }
+    .btn-indoor { background: #4f46e5; }
   </style>
 </head>
 <body>
 
   <header>
     <h1>🕶️ Drishti AI</h1>
-    <div style="display:flex; gap:5px; align-items:center;">
-      <button class="test-btn" onclick="testAudio()">🔊 Sound</button>
+    <div style="display:flex; gap:4px; align-items:center;">
+      <button class="top-btn sound-btn" onclick="testAudio()">🔊 Test</button>
       <select id="camMode" onchange="switchCameraMode()">
         <option value="phone">Phone</option>
         <option value="esp32">ESP32</option>
@@ -133,6 +162,7 @@
         <option value="Hindi">Hindi</option>
         <option value="Assamese">Assamese</option>
       </select>
+      <button class="top-btn sos-btn" id="sosBtn" onclick="triggerSOS()">🚨 SOS</button>
     </div>
   </header>
 
@@ -143,18 +173,26 @@
 
     <div class="tap-overlay">
       <div class="mic-circle" id="micIcon">🎤</div>
-      <div class="tap-hint" id="tapHint">Touch Karke Bolein (Kidhar Jaun?)</div>
+      <div class="tap-hint" id="tapHint">Screen Touch Karke Bolein</div>
     </div>
   </div>
 
-  <div class="status-box" id="statusText">
-    "🚶 Rasta / Direction" dabayein ya touch karke puchein "Main kidhar jaun?"
+  <div class="gps-strip">
+    <span id="gpsText">📍 GPS: Khoj raha hai...</span>
+    <span id="modeBadge">Mode: Live AI</span>
   </div>
 
-  <div class="quick-bar">
-    <button class="action btn-road" onclick="analyzeScene('Mujhe chalne ke liye saaf direction batao: seedha jaun, left jaun ya right jaun? Saamne koi cheez ya rukawat ho toh kitne kadam door hai batao.')">🚶 Kidhar Jaun?</button>
+  <div class="status-box" id="statusText">
+    Drishti AI taiyar hai. Neeche kisi bhi feature par tap karein ya screen touch karke puchein.
+  </div>
+
+  <div class="control-grid">
+    <button class="action btn-obstacle" onclick="runFeature('obstacle')">🚧 Obstacle Alert</button>
     <button class="action btn-auto" id="autoBtn" onclick="toggleAutoGuide()">🔄 Auto Guide</button>
-    <button class="action btn-read" onclick="analyzeScene('Saamne kya likha hai ya kitne rupaye ka note hai? Saaf padh kar batao.')">📖 Padho / Note</button>
+    <button class="action btn-gps" onclick="runFeature('gps')">📍 GPS Nav</button>
+    <button class="action btn-text" onclick="runFeature('text')">📖 Text Reader</button>
+    <button class="action btn-money" onclick="runFeature('currency')">💵 Currency</button>
+    <button class="action btn-indoor" onclick="runFeature('indoor')">🏠 Indoor Help</button>
   </div>
 
 <script>
@@ -170,10 +208,16 @@
   const statusText = document.getElementById('statusText');
   const micIcon = document.getElementById('micIcon');
   const tapHint = document.getElementById('tapHint');
+  const gpsText = document.getElementById('gpsText');
+  const modeBadge = document.getElementById('modeBadge');
 
   let autoGuideTimer = null;
   let isAnalyzing = false;
+  let currentCoords = null;
+  let sosActive = false;
+  let sosInterval = null;
 
+  // --- VOICE SETUP (HINDI & ASSAMESE) ---
   let availableVoices = [];
   function loadVoices() {
     availableVoices = window.speechSynthesis.getVoices();
@@ -207,9 +251,15 @@
   }
 
   function testAudio() {
-    speak("Namaste Debajit, Drishti AI navigation guide taiyar hai.");
+    const lang = document.getElementById('langSelect').value;
+    if (lang === 'Assamese') {
+      speak("Namaskar Debajit, Drishti AI Asamiya voice bilkul thik kaam kori ase.");
+    } else {
+      speak("Namaste Debajit, Drishti AI ke sabhi features taiyar hain.");
+    }
   }
 
+  // --- LIVE CAMERA & ESP32 SWITCH ---
   async function startPhoneCamera() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -218,7 +268,7 @@
       });
       video.srcObject = stream;
     } catch (err) {
-      statusText.innerText = "Camera Error: Chrome permissions check karein.";
+      statusText.innerText = "Camera Error: Chrome camera permission allow karein.";
     }
   }
   startPhoneCamera();
@@ -229,7 +279,7 @@
       video.style.display = 'none';
       espStream.style.display = 'block';
       espStream.src = ESP32_IP + ':81/stream';
-      speak("Chashme ke camera se jud raha hoon.");
+      speak("ESP32 chashme ke camera se jud raha hoon.");
     } else {
       espStream.style.display = 'none';
       video.style.display = 'block';
@@ -237,6 +287,102 @@
     }
   }
 
+  // --- LIVE GPS TRACKING ---
+  function startGPSTracking() {
+    if (!('geolocation' in navigator)) {
+      gpsText.innerText = "📍 GPS: Supported nahi hai";
+      return;
+    }
+    navigator.geolocation.watchPosition(
+      (pos) => {
+        currentCoords = {
+          lat: pos.coords.latitude.toFixed(5),
+          lng: pos.coords.longitude.toFixed(5),
+          acc: Math.round(pos.coords.accuracy)
+        };
+        gpsText.innerText = `📍 GPS: ${currentCoords.lat}, ${currentCoords.lng} (±${currentCoords.acc}m)`;
+      },
+      (err) => {
+        gpsText.innerText = "📍 GPS: Location ON karein";
+      },
+      { enableHighAccuracy: true, maximumAge: 5000 }
+    );
+  }
+  startGPSTracking();
+
+  // --- EMERGENCY SOS ---
+  function playSirenTone() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      osc.frequency.linearRampToValueAtTime(1200, ctx.currentTime + 0.3);
+      osc.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.35);
+    } catch (e) {}
+  }
+
+  function triggerSOS() {
+    const sosBtn = document.getElementById('sosBtn');
+    if (sosActive) {
+      sosActive = false;
+      clearInterval(sosInterval);
+      document.body.classList.remove('sos-flash');
+      sosBtn.innerText = "🚨 SOS";
+      speak("Emergency SOS band kar diya gaya hai.");
+      return;
+    }
+
+    sosActive = true;
+    document.body.classList.add('sos-flash');
+    sosBtn.innerText = "⏹️ STOP";
+    playSirenTone();
+    sosInterval = setInterval(playSirenTone, 900);
+
+    const mapLink = currentCoords
+      ? `https://maps.google.com/?q=${currentCoords.lat},${currentCoords.lng}`
+      : "Location unavailable";
+
+    const sosMsg = `EMERGENCY! Mujhe madad chahiye (Drishti AI Alert). Meri Live Location: ${mapLink}`;
+    speak("Emergency SOS chalu! Madad ke liye alert bhej raha hoon.");
+    statusText.innerText = "🚨 SOS ACTIVE: " + sosMsg;
+
+    if (navigator.share) {
+      navigator.share({
+        title: "Emergency SOS - Drishti AI",
+        text: sosMsg
+      }).catch(() => {});
+    } else {
+      window.open(`https://wa.me/?text=${encodeURIComponent(sosMsg)}`, '_blank');
+    }
+  }
+
+  // --- FEATURE MODES ---
+  function runFeature(feature) {
+    if (feature === 'obstacle') {
+      modeBadge.innerText = "Mode: Obstacle Alert";
+      analyzeScene("Raste mein saamne koi rukawat, khadda, gadi, seedhi ya deewar hai toh turant alert karo aur batao left jaun, right jaun ya seedha.");
+    } else if (feature === 'gps') {
+      modeBadge.innerText = "Mode: GPS Navigation";
+      const locInfo = currentCoords
+        ? `Meri GPS location ${currentCoords.lat}, ${currentCoords.lng} hai.`
+        : "GPS location abhi load ho rahi hai.";
+      analyzeScene(`${locInfo} Saamne ka rasta, sadak, mod (turn) ya landmark dekh kar navigation guide do ki kidhar chalna safe hai.`);
+    } else if (feature === 'text') {
+      modeBadge.innerText = "Mode: Text Reader";
+      analyzeScene("Saamne board, kagaz, dawai ya screen par jo bhi likha hai use saaf aur poora padh kar sunao.");
+    } else if (feature === 'currency') {
+      modeBadge.innerText = "Mode: Currency Reader";
+      analyzeScene("Haath mein ya saamne kitne rupaye ka Indian note ya sikka hai? Rang aur number dekh kar sahi keemat batao.");
+    } else if (feature === 'indoor') {
+      modeBadge.innerText = "Mode: Indoor Help";
+      analyzeScene("Kamre ya ghar ke andar saamne kaunsa saman, kursi, bed, darwaza ya switchboard kis disha (left/right/seedha) aur kitne kadam door hai batao.");
+    }
+  }
+
+  // --- AUTO GUIDE (CONTINUOUS OBSTACLE & DIRECTION) ---
   function toggleAutoGuide() {
     const btn = document.getElementById('autoBtn');
     if (autoGuideTimer) {
@@ -244,20 +390,23 @@
       autoGuideTimer = null;
       btn.classList.remove('active');
       btn.innerText = "🔄 Auto Guide";
+      modeBadge.innerText = "Mode: Manual";
       speak("Auto guide band kar diya hai.");
     } else {
       btn.classList.add('active');
-      btn.innerText = "⏹️ Stop Guide";
-      speak("Auto guide chalu hai, main har 6 second mein rasta bataunga.");
-      analyzeScene("Chalne ke liye direction batao: seedha, left ya right? Saamne kya hai?", true);
+      btn.innerText = "⏹️ Stop Auto";
+      modeBadge.innerText = "Mode: Auto Guide";
+      speak("Auto obstacle aur direction guide chalu hai.");
+      analyzeScene("Chalne ke liye direction batao: seedha, left ya right? Saamne kya hai aur kitne kadam door hai?", true);
       autoGuideTimer = setInterval(() => {
         if (!isAnalyzing) {
-          analyzeScene("Chalne ke liye direction batao: seedha, left ya right? Saamne kya hai?", true);
+          analyzeScene("Chalne ke liye direction batao: seedha, left ya right? Saamne kya hai aur kitne kadam door hai?", true);
         }
       }, 6000);
     }
   }
 
+  // --- VOICE COMMAND ---
   function startVoiceCommand() {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
@@ -288,16 +437,17 @@
 
     recognition.onend = () => {
       micIcon.classList.remove('listening');
-      tapHint.innerText = "Touch Karke Bolein (Kidhar Jaun?)";
+      tapHint.innerText = "Screen Touch Karke Bolein";
     };
 
     recognition.start();
   }
 
+  // --- GEMINI VISION AI ENGINE ---
   async function analyzeScene(userPrompt, silentStart = false) {
     if (isAnalyzing) return;
     isAnalyzing = true;
-    if (!silentStart) speak("Rasta dekh raha hoon...");
+    if (!silentStart) speak("Dekh raha hoon...");
 
     const mode = document.getElementById('camMode').value;
     const ctx = canvas.getContext('2d');
@@ -319,10 +469,10 @@
     const base64Image = canvas.toDataURL('image/jpeg', 0.7).split(',')[1];
     const lang = document.getElementById('langSelect').value;
 
-    const systemPrompt = `Tum ek blind vyakti ke real-time navigation guide ho. Photo dekh kar sirf ${lang} bhasha mein 2 chhoti lines mein jawab do:
-1. Pehle batao saamne kya hai aur kitne kadam (steps) door hai (jaise: "Saamne 3 kadam par kursi hai" ya "Saamne darwaza hai").
-2. Phir saaf direction do ki kidhar chalna safe hai: "Seedha chaliye", "Thoda Left (baayein) hokar chaliye", "Right (daayein) mudiye", ya "Rukiye, aage rasta band hai".
-Agar user kuch padhne ya note pehchanne ko kahe toh saaf padh kar batao.`;
+    const systemPrompt = `Tum ek blind vyakti ke AI smart glasses (Drishti AI) ho. Photo dekh kar sirf ${lang} bhasha mein 2 se 3 chhoti lines mein jawab do:
+1. Obstacle/Navigation/Indoor: Saamne kya hai aur kitne kadam door hai batao, phir saaf direction do ("Seedha chaliye", "Thoda Left hokar chaliye", "Right mudiye", ya "Rukiye").
+2. Text Reader: Jo likha hai use saaf padh kar sunao.
+3. Currency Reader: Indian currency note ya sikke ki sahi keemat batao.`;
 
     try {
       const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`, {
@@ -331,7 +481,7 @@ Agar user kuch padhne ya note pehchanne ko kahe toh saaf padh kar batao.`;
         body: JSON.stringify({
           contents: [{
             parts: [
-              { text: systemPrompt + "\nUser ka sawal: " + userPrompt },
+              { text: systemPrompt + "\nTask: " + userPrompt },
               { inline_data: { mime_type: "image/jpeg", data: base64Image } }
             ]
           }]
