@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Drishti Smart Glasses OS - Pro Assistive</title>
+  <title>Drishti Smart Glasses OS - Spatial Memory</title>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3"></script>
   <style>
@@ -17,8 +17,7 @@
       overflow: hidden;
       user-select: none;
     }
-    body.danger-flash { background: #7f1d1d; }
-    
+    body.danger-flash { background: #991b1b; }
     header {
       background: rgba(15, 23, 42, 0.95);
       padding: 8px 12px;
@@ -40,7 +39,6 @@
       font-weight: bold;
     }
     .sos-mini { background: #dc2626; border: none; }
-
     .glasses-view {
       position: relative;
       flex: 1;
@@ -50,13 +48,8 @@
       align-items: center;
       justify-content: center;
     }
-    video, img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
+    video, img { width: 100%; height: 100%; object-fit: cover; }
     #espStream { display: none; }
-
     .hud-overlay {
       position: absolute;
       inset: 0;
@@ -64,55 +57,59 @@
       flex-direction: column;
       justify-content: space-between;
       padding: 12px;
-      background: linear-gradient(to bottom, rgba(0,0,0,0.45), transparent 28%, transparent 68%, rgba(0,0,0,0.8));
+      background: linear-gradient(to bottom, rgba(0,0,0,0.45), transparent 28%, transparent 68%, rgba(0,0,0,0.85));
       pointer-events: none;
     }
-    .hud-top {
-      display: flex;
-      justify-content: space-between;
-      font-size: 11px;
-      color: #93c5fd;
-      font-weight: bold;
-    }
-    .hud-center {
-      text-align: center;
-      margin: auto;
-    }
+    .hud-top { display: flex; justify-content: space-between; font-size: 11px; color: #93c5fd; font-weight: bold; }
+    .hud-center { text-align: center; margin: auto; }
     .pulse-ring {
-      width: 96px;
-      height: 96px;
+      width: 86px;
+      height: 86px;
       border-radius: 50%;
       border: 3px solid rgba(56, 189, 248, 0.85);
       background: rgba(15, 23, 42, 0.55);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 40px;
+      font-size: 36px;
       margin: 0 auto;
-      box-shadow: 0 0 25px rgba(56, 189, 248, 0.4);
     }
-    .pulse-ring.listening {
-      border-color: #ef4444;
-      box-shadow: 0 0 35px rgba(239, 68, 68, 0.9);
-      transform: scale(1.08);
-    }
+    .pulse-ring.listening { border-color: #ef4444; transform: scale(1.08); }
     .hud-subtitle {
       margin-top: 10px;
-      font-size: 16px;
+      font-size: 15px;
       font-weight: bold;
       color: #facc15;
-      text-shadow: 0 2px 8px #000;
-      background: rgba(0,0,0,0.68);
+      background: rgba(0,0,0,0.78);
       padding: 8px 12px;
       border-radius: 12px;
     }
-
-    /* Quick Assistive Pills for One-Tap Blind Access */
+    .memory-bar {
+      display: flex;
+      gap: 6px;
+      padding: 6px 10px;
+      background: #0b1120;
+      border-top: 1px solid #1e293b;
+      overflow-x: auto;
+    }
+    .mem-chip {
+      background: #1d4ed8;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 11px;
+      font-weight: bold;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .mem-chip.go { background: #047857; }
+    .mem-chip.clear { background: #475569; }
     .assist-pills {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 6px;
-      padding: 8px 10px 4px 10px;
+      padding: 6px 10px 4px 10px;
       background: #0f172a;
       border-top: 1px solid #1e293b;
     }
@@ -121,27 +118,17 @@
       color: #e2e8f0;
       border: 1px solid #334155;
       border-radius: 10px;
-      padding: 10px 4px;
+      padding: 9px 4px;
       font-size: 11px;
       font-weight: bold;
       text-align: center;
       cursor: pointer;
     }
-
-    .glasses-footer {
-      background: #0f172a;
-      padding: 6px 10px 24px 10px;
-      text-align: center;
-    }
-    .voice-hints {
-      font-size: 11px;
-      color: #94a3b8;
-      margin-bottom: 8px;
-    }
+    .glasses-footer { background: #0f172a; padding: 6px 10px 24px 10px; text-align: center; }
     .start-glasses-btn {
       width: 100%;
-      padding: 16px;
-      font-size: 18px;
+      padding: 15px;
+      font-size: 17px;
       font-weight: bold;
       border: none;
       border-radius: 14px;
@@ -149,15 +136,13 @@
       color: #fff;
       cursor: pointer;
     }
-    .start-glasses-btn.active {
-      background: linear-gradient(135deg, #dc2626, #991b1b);
-    }
+    .start-glasses-btn.active { background: linear-gradient(135deg, #dc2626, #991b1b); }
   </style>
 </head>
 <body>
 
   <header>
-    <div class="brand"><span class="dot"></span> Drishti OS</div>
+    <div class="brand"><span class="dot"></span> Drishti Memory OS</div>
     <div style="display:flex; gap:5px; align-items:center;">
       <select id="camMode" onchange="switchCameraMode()">
         <option value="phone">Phone</option>
@@ -179,22 +164,26 @@
 
     <div class="hud-overlay">
       <div class="hud-top">
-        <span id="gpsHud">📍 GPS Ready</span>
-        <span id="micStatus">🎙️ Voice: Standby</span>
+        <span id="memCountHud">🧠 Saved Jagah: 0</span>
+        <span id="sensorHud">Radar: Ready</span>
       </div>
-
       <div class="hud-center">
-        <div class="pulse-ring" id="hudRing">🕶️</div>
+        <div class="pulse-ring" id="hudRing">🧠</div>
         <div class="hud-subtitle" id="statusText">
-          Chashma chalu karein, phir bol kar ya tap karke koi bhi madad lein
+          Pehle "🧠 Save Jagah" se kamre dikhayein, phir bolein "Kitchen jana hai"
         </div>
       </div>
-
       <div></div>
     </div>
   </div>
 
-  <!-- 4 ONE-TAP ASSISTIVE TOOLS -->
+  <!-- SPATIAL MEMORY BAR -->
+  <div class="memory-bar" id="memoryBar">
+    <button class="mem-chip" onclick="promptSavePlace()">🧠 + Save Jagah</button>
+    <button class="mem-chip go" onclick="startGuidanceToPlace()">🧭 Kahan Jana Hai?</button>
+    <button class="mem-chip clear" onclick="clearSavedPlaces()">🗑️ Reset Map</button>
+  </div>
+
   <div class="assist-pills">
     <button class="pill-btn" onclick="quickTool('read')">📖 Padho</button>
     <button class="pill-btn" onclick="quickTool('money')">💵 Note</button>
@@ -203,9 +192,6 @@
   </div>
 
   <div class="glasses-footer">
-    <div class="voice-hints">
-      Bolein: <b>"Dawai padho"</b> • <b>"Rang batao"</b> • <b>"Light check"</b> • <b>"Time / Battery"</b>
-    </div>
     <button class="start-glasses-btn" id="powerBtn" onclick="toggleSmartGlasses()">
       🕶️ SMART GLASSES CHALU KAREIN
     </button>
@@ -223,8 +209,8 @@
   const fastCanvas = document.getElementById('fastCanvas');
   const statusText = document.getElementById('statusText');
   const hudRing = document.getElementById('hudRing');
-  const micStatus = document.getElementById('micStatus');
-  const gpsHud = document.getElementById('gpsHud');
+  const sensorHud = document.getElementById('sensorHud');
+  const memCountHud = document.getElementById('memCountHud');
   const powerBtn = document.getElementById('powerBtn');
 
   let cocoModel = null;
@@ -238,22 +224,47 @@
   let audioCtx = null;
   let recognition = null;
   let wakeLock = null;
-  let searchTarget = null; // Object Finder target
+
+  // --- SPATIAL PLACE MEMORY STORAGE ---
+  let savedPlaces = JSON.parse(localStorage.getItem('drishti_places_v1') || '[]');
+  let activeDestination = null; // Jis jagah abhi jana hai (e.g., "Kitchen")
+
+  function updateMemoryUI() {
+    memCountHud.innerText = `🧠 Saved Jagah: ${savedPlaces.length}`;
+    const bar = document.getElementById('memoryBar');
+    bar.innerHTML = `
+      <button class="mem-chip" onclick="promptSavePlace()">🧠 + Save Jagah</button>
+      <button class="mem-chip go" onclick="startGuidanceToPlace()">🧭 Kahan Jana Hai?</button>
+    `;
+    savedPlaces.forEach(p => {
+      const btn = document.createElement('button');
+      btn.className = 'mem-chip go';
+      btn.innerText = `➡️ ${p.name}`;
+      btn.onclick = () => navigateToPlace(p.name);
+      bar.appendChild(btn);
+    });
+    if (savedPlaces.length > 0) {
+      const clr = document.createElement('button');
+      clr.className = 'mem-chip clear';
+      clr.innerText = '🗑️ Reset';
+      clr.onclick = clearSavedPlaces;
+      bar.appendChild(clr);
+    }
+  }
+  updateMemoryUI();
 
   let availableVoices = [];
   function loadVoices() { availableVoices = window.speechSynthesis.getVoices(); }
   loadVoices();
-  if (speechSynthesis.onvoiceschanged !== undefined) {
-    speechSynthesis.onvoiceschanged = loadVoices;
-  }
+  if (speechSynthesis.onvoiceschanged !== undefined) speechSynthesis.onvoiceschanged = loadVoices;
 
   function unlockAudio() {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === 'suspended') audioCtx.resume();
   }
 
-  function spatialAlarm(panDirection = 0, freq = 1150) {
-    if (navigator.vibrate) navigator.vibrate([250, 60, 250]);
+  function spatialAlarm(panDirection = 0, freq = 1200) {
+    if (navigator.vibrate) navigator.vibrate([300, 50, 300]);
     try {
       unlockAudio();
       const osc = audioCtx.createOscillator();
@@ -264,14 +275,13 @@
       osc.connect(panner);
       panner.connect(audioCtx.destination);
       osc.start();
-      osc.stop(audioCtx.currentTime + 0.15);
+      osc.stop(audioCtx.currentTime + 0.16);
     } catch (e) {}
   }
 
   function speakGlasses(text, force = false) {
     const now = Date.now();
-    if (!force && text === lastSpoken && (now - lastSpeakTime) < 2000) return;
-
+    if (!force && text === lastSpoken && (now - lastSpeakTime) < 1600) return;
     lastSpoken = text;
     lastSpeakTime = now;
     statusText.innerText = text;
@@ -289,11 +299,9 @@
     if (matchedVoice) utterance.voice = matchedVoice;
     utterance.lang = targetLang;
     utterance.volume = 1.0;
-    utterance.rate = 1.28;
-
+    utterance.rate = 1.3;
     utterance.onend = () => { isSpeaking = false; };
     utterance.onerror = () => { isSpeaking = false; };
-
     window.speechSynthesis.resume();
     window.speechSynthesis.speak(utterance);
   }
@@ -330,49 +338,113 @@
   if ('geolocation' in navigator) {
     navigator.geolocation.watchPosition((pos) => {
       currentCoords = `${pos.coords.latitude.toFixed(5)},${pos.coords.longitude.toFixed(5)}`;
-      gpsHud.innerText = `📍 ${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)}`;
     }, () => {}, { enableHighAccuracy: true });
   }
 
   async function keepScreenAwake() {
-    try {
-      if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen');
-    } catch (e) {}
+    try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
   }
 
-  // --- NEW FEATURE: OFFLINE LIGHT DETECTOR ---
-  function checkRoomLight() {
+  function captureFrameBase64(w = 400, h = 300, q = 0.6) {
     const mode = document.getElementById('camMode').value;
-    const sourceEl = (mode === 'phone') ? video : espStream;
-    const fCtx = fastCanvas.getContext('2d');
-    fastCanvas.width = 32;
-    fastCanvas.height = 32;
-    try {
-      fCtx.drawImage(sourceEl, 0, 0, 32, 32);
-      const data = fCtx.getImageData(0, 0, 32, 32).data;
-      let sum = 0;
-      for (let i = 0; i < data.length; i += 4) {
-        sum += (data[i] + data[i+1] + data[i+2]) / 3;
-      }
-      const avg = sum / 1024;
-      if (avg < 35) speakGlasses("Andhera hai, kamre ki light band hai.", true);
-      else if (avg < 95) speakGlasses("Halki roshni hai.", true);
-      else speakGlasses("Tez roshni hai, light jal rahi hai.", true);
-    } catch (e) {}
+    const ctx = canvas.getContext('2d');
+    canvas.width = w;
+    canvas.height = h;
+    if (mode === 'phone') ctx.drawImage(video, 0, 0, w, h);
+    else ctx.drawImage(espStream, 0, 0, w, h);
+    return canvas.toDataURL('image/jpeg', q).split(',')[1];
   }
 
-  // --- NEW FEATURE: TIME & BATTERY VOICE REPORT ---
-  async function speakTimeAndBattery() {
-    const now = new Date();
-    const timeStr = now.toLocaleTimeString('hi-IN', { hour: '2-digit', minute: '2-digit' });
-    let batStr = "";
+  // --- SAVE CURRENT PLACE TO AI MEMORY ---
+  async function learnAndSavePlace(placeName) {
+    unlockAudio();
+    speakGlasses(`${placeName} ko dekh kar yaad kar raha hoon...`, true);
+
+    let base64Image = "";
+    try { base64Image = captureFrameBase64(480, 360, 0.7); } catch (e) { return; }
+
+    const prompt = `User is jagah ka naam "${placeName}" save kar raha hai. Photo dekh kar is jagah ke khas nishan (landmarks, darwaze ka rang, saamne ka saman, aur yahan aane ka rasta/direction) sirf 2 chhoti lines mein likho taaki baad mein blind user ko yahan tak guide kiya ja sake.`;
+
     try {
-      if (navigator.getBattery) {
-        const bat = await navigator.getBattery();
-        batStr = ` aur phone ki battery ${Math.round(bat.level * 100)} percent hai.`;
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: prompt },
+              { inline_data: { mime_type: "image/jpeg", data: base64Image } }
+            ]
+          }]
+        })
+      });
+      const data = await response.json();
+      if (data.candidates && data.candidates[0].content) {
+        const visualMemory = data.candidates[0].content.parts[0].text.replace(/\*/g, '').trim();
+        
+        // Purana same naam ho toh update karein
+        savedPlaces = savedPlaces.filter(p => p.name.toLowerCase() !== placeName.toLowerCase());
+        savedPlaces.push({
+          name: placeName,
+          landmarks: visualMemory,
+          gps: currentCoords || "indoor",
+          time: new Date().toLocaleTimeString('hi-IN', { hour: '2-digit', minute: '2-digit' })
+        });
+        localStorage.setItem('drishti_places_v1', JSON.stringify(savedPlaces));
+        updateMemoryUI();
+        speakGlasses(`Yaad kar liya! ${placeName} save ho gaya hai: ${visualMemory}`, true);
       }
-    } catch (e) {}
-    speakGlasses(`Abhi samay ${timeStr} hua hai${batStr}`, true);
+    } catch (e) {
+      speakGlasses("Jagah save karne mein network error aaya.", true);
+    }
+  }
+
+  function promptSavePlace() {
+    unlockAudio();
+    const name = prompt("Is jagah ka naam likhein (jaise: Kitchen, Bedroom, Hall, Bathroom, Main Gate):");
+    if (name && name.trim()) {
+      learnAndSavePlace(name.trim());
+    }
+  }
+
+  function clearSavedPlaces() {
+    if (confirm("Kya sabhi saved jagah delete karni hain?")) {
+      savedPlaces = [];
+      activeDestination = null;
+      localStorage.removeItem('drishti_places_v1');
+      updateMemoryUI();
+      speakGlasses("Sabhi saved jagah mita di gayi hain.", true);
+    }
+  }
+
+  function startGuidanceToPlace() {
+    if (savedPlaces.length === 0) {
+      speakGlasses("Abhi koi jagah save nahi hai. Pehle camera dikha kar Save Jagah dabayein.", true);
+      return;
+    }
+    const listNames = savedPlaces.map(p => p.name).join(", ");
+    const target = prompt(`Kahan jana hai? Saved jagah: ${listNames}`);
+    if (target && target.trim()) {
+      navigateToPlace(target.trim());
+    }
+  }
+
+  // --- NAVIGATE TO SAVED PLACE ---
+  function navigateToPlace(placeName) {
+    unlockAudio();
+    const found = savedPlaces.find(p => p.name.toLowerCase().includes(placeName.toLowerCase()));
+    if (!found) {
+      speakGlasses(`${placeName} abhi memory mein save nahi hai. Pehle wahan ja kar save karein.`, true);
+      return;
+    }
+    activeDestination = found;
+    speakGlasses(`${found.name} ke liye navigation shuru. Yaad rakhe nishan: ${found.landmarks}. Chaliye, main guide kar raha hoon.`, true);
+
+    if (!glassesOn) {
+      toggleSmartGlasses();
+    } else {
+      scanHumanEyeScene();
+    }
   }
 
   function triggerSOS() {
@@ -380,100 +452,78 @@
     const mapLink = currentCoords ? `https://maps.google.com/?q=${currentCoords}` : "Location unavailable";
     const msg = `EMERGENCY! Mujhe madad chahiye (Drishti Smart Glasses). Location: ${mapLink}`;
     speakGlasses("Emergency SOS alert bhej raha hoon!", true);
-    if (navigator.share) {
-      navigator.share({ title: "Emergency SOS", text: msg }).catch(() => {});
-    } else {
-      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
-    }
+    if (navigator.share) navigator.share({ title: "Emergency SOS", text: msg }).catch(() => {});
+    else window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
   }
 
   function quickTool(type) {
     unlockAudio();
-    if (type === 'read') {
-      askGeminiVision("Saamne kagaz, board ya screen par kya likha hai? Saaf padh kar sunao.");
-    } else if (type === 'money') {
-      askGeminiVision("Haath mein ya saamne kitne rupaye ka Indian note ya sikka hai? Rang aur number dekh kar sahi keemat batao.");
-    } else if (type === 'medicine') {
-      askGeminiVision("Yeh kaunsi dawai hai, kis kaam aati hai, aur iski Expiry Date kya likhi hai? Saaf padh kar batao.");
-    } else if (type === 'find') {
-      askGeminiVision("Saamne table, bed ya zameen par rakhi zaroori cheezein (chabi, bottle, phone, chashma, bag) kis disha (Left, Right, Seedha) aur kitne kadam door hain batao.");
-    }
+    if (type === 'read') askGeminiVision("Saamne kagaz, board ya screen par kya likha hai? Saaf padh kar sunao.");
+    else if (type === 'money') askGeminiVision("Haath mein ya saamne kitne rupaye ka Indian note ya sikka hai? Sirf keemat batao.");
+    else if (type === 'medicine') askGeminiVision("Yeh kaunsi dawai hai aur iski Expiry Date kya likhi hai? Saaf padh kar batao.");
+    else if (type === 'find') askGeminiVision("Saamne rakhi cheezein (chabi, bottle, phone, chashma, bag) Left, Right ya Seedha kitne kadam door hain batao.");
   }
 
-  // --- CONTINUOUS VOICE ASSISTANT WITH NEW COMMANDS ---
+  // --- VOICE COMMANDS FOR SAVING & NAVIGATING PLACES ---
   function startHandsFreeMic() {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition || !glassesOn) return;
-
     recognition = new SpeechRecognition();
     recognition.lang = 'hi-IN';
     recognition.continuous = false;
     recognition.interimResults = false;
 
-    recognition.onstart = () => {
-      micStatus.innerText = "🎙️ Sun raha hai...";
-      hudRing.classList.add('listening');
-    };
-
+    recognition.onstart = () => { hudRing.classList.add('listening'); };
     recognition.onresult = (event) => {
       const cmd = event.results[0][0].transcript.toLowerCase();
-      statusText.innerText = "🗣️ Aapne kaha: " + cmd;
+      statusText.innerText = "🗣️ " + cmd;
 
-      if (cmd.includes("sos") || cmd.includes("madad") || cmd.includes("bachao")) {
+      if (cmd.includes("yaad rakho") || cmd.includes("save karo")) {
+        // e.g. "Yeh kitchen hai yaad rakho" -> extract place name
+        let cleanName = cmd.replace(/yeh|ye|hai|yaad rakho|save karo|jagah/gi, "").trim();
+        if (!cleanName) cleanName = "Jagah " + (savedPlaces.length + 1);
+        learnAndSavePlace(cleanName);
+      } else if (cmd.includes("jana hai") || cmd.includes("le chalo") || cmd.includes("chalo")) {
+        let destName = cmd.replace(/mujhe|mein|me|ko|jana hai|le chalo|chalo|rasta batao/gi, "").trim();
+        if (destName) navigateToPlace(destName);
+        else startGuidanceToPlace();
+      } else if (cmd.includes("pahunch gaya") || cmd.includes("ruko navigation")) {
+        activeDestination = null;
+        speakGlasses("Navigation band kar diya hai.", true);
+      } else if (cmd.includes("sos") || cmd.includes("madad")) {
         triggerSOS();
-      } else if (cmd.includes("light") || cmd.includes("roshni") || cmd.includes("andhera")) {
-        checkRoomLight();
-      } else if (cmd.includes("time") || cmd.includes("samay") || cmd.includes("baje") || cmd.includes("battery")) {
-        speakTimeAndBattery();
-      } else if (cmd.includes("dawai") || cmd.includes("medicine") || cmd.includes("expiry")) {
+      } else if (cmd.includes("dawai")) {
         quickTool('medicine');
-      } else if (cmd.includes("rang") || cmd.includes("color") || cmd.includes("kapda") || cmd.includes("shirt")) {
-        askGeminiVision("Saamne wale kapde ya cheez ka exact rang (color) aur design batao.");
-      } else if (cmd.includes("kaun") || cmd.includes("chehra") || cmd.includes("insan") || cmd.includes("vyakti")) {
-        askGeminiVision("Saamne kaun khada hai? Unke kapde aur chehre ka bhaav batao.");
-      } else if (cmd.includes("dhundho") || cmd.includes("kahan hai") || cmd.includes("chabi") || cmd.includes("bottle")) {
-        askGeminiVision(`User is cheez ko dhundh raha hai: "${cmd}". Photo mein dekh kar batao yeh cheez Left, Right ya Seedha kitne kadam door rakhi hai.`);
-      } else if (cmd.includes("padho") || cmd.includes("likha") || cmd.includes("read")) {
+      } else if (cmd.includes("padho")) {
         quickTool('read');
-      } else if (cmd.includes("rupaye") || cmd.includes("paisa") || cmd.includes("note")) {
+      } else if (cmd.includes("note") || cmd.includes("rupaye")) {
         quickTool('money');
       } else {
         askGeminiVision(cmd);
       }
     };
-
     recognition.onend = () => {
       hudRing.classList.remove('listening');
-      micStatus.innerText = "🎙️ Hands-Free Active";
-      if (glassesOn) {
-        setTimeout(() => {
-          try { if (glassesOn && !isSpeaking) recognition.start(); } catch (e) {}
-        }, 600);
-      }
+      if (glassesOn) setTimeout(() => { try { if (glassesOn && !isSpeaking) recognition.start(); } catch (e) {} }, 600);
     };
-
     try { recognition.start(); } catch (e) {}
   }
 
   function manualVoiceTrigger() {
-    if (!glassesOn) {
-      toggleSmartGlasses();
-      return;
-    }
+    if (!glassesOn) { toggleSmartGlasses(); return; }
     window.speechSynthesis.cancel();
     isSpeaking = false;
     try { if (recognition) recognition.start(); } catch (e) {}
   }
 
-  // --- 0.06s REAL-TIME 3D RADAR (SILENT WHEN CLEAR) ---
+  // --- 0.05s INSTANT COLLISION RADAR ---
   async function runGlassesRadar() {
     if (!glassesOn) return;
-
     const mode = document.getElementById('camMode').value;
     const sourceEl = (mode === 'phone') ? video : espStream;
 
     if (mode === 'phone' && video.readyState < 2) {
-      setTimeout(runGlassesRadar, 100);
+      setTimeout(runGlassesRadar, 80);
       return;
     }
 
@@ -488,12 +538,14 @@
       const b2 = (imgData[i+4] + imgData[i+5] + imgData[i+6]) / 3;
       edgeDiff += Math.abs(b1 - b2);
     }
+    const edgeScore = (edgeDiff / 576).toFixed(1);
+    sensorHud.innerText = activeDestination ? `🎯 Goal: ${activeDestination.name}` : `Edge: ${edgeScore}`;
 
-    if ((edgeDiff / 576) < 2.4) {
+    if (edgeScore < 4.5) {
       document.body.classList.add('danger-flash');
-      spatialAlarm(0);
-      speakGlasses("Ruko! Deewar hai, ghum kar jao.");
-      setTimeout(runGlassesRadar, 120);
+      spatialAlarm(0, 1250);
+      speakGlasses("Ruko! Deewar ya darwaza hai, ghum jao.");
+      setTimeout(runGlassesRadar, 100);
       return;
     } else {
       document.body.classList.remove('danger-flash');
@@ -501,7 +553,7 @@
 
     if (cocoModel) {
       try {
-        const predictions = await cocoModel.detect(sourceEl, 4, 0.45);
+        const predictions = await cocoModel.detect(sourceEl, 4, 0.40);
         const frameW = sourceEl.videoWidth || sourceEl.width || 480;
         const frameH = sourceEl.videoHeight || sourceEl.height || 360;
 
@@ -514,13 +566,13 @@
           const bottomY = y + h;
           const areaRatio = (w * h) / (frameW * frameH);
 
-          if (areaRatio > 0.16) {
-            if (areaRatio > 0.35) collisionImminent = true;
+          if (areaRatio > 0.08) {
+            if (areaRatio > 0.24) collisionImminent = true;
             if (centerX < frameW * 0.35) leftBlocked = true;
             else if (centerX > frameW * 0.65) rightBlocked = true;
             else centerBlocked = true;
 
-            if (bottomY > frameH * 0.85 && h < frameH * 0.4 && centerX > frameW * 0.3 && centerX < frameW * 0.7) {
+            if (bottomY > frameH * 0.80 && h < frameH * 0.45 && centerX > frameW * 0.25 && centerX < frameW * 0.75) {
               floorObstacle = true;
             }
           }
@@ -528,54 +580,47 @@
 
         if (collisionImminent || (leftBlocked && centerBlocked && rightBlocked)) {
           document.body.classList.add('danger-flash');
-          spatialAlarm(0);
-          speakGlasses("Ruko! Peeche mud kar ghum jao.");
+          spatialAlarm(0, 1300);
+          speakGlasses("Ruko! Rukawat bilkul paas hai, mud jao.");
         } else if (floorObstacle) {
           document.body.classList.add('danger-flash');
-          spatialAlarm(0);
+          spatialAlarm(0, 1200);
           speakGlasses("Neeche rukawat hai, jump karo.");
         } else if (centerBlocked) {
           document.body.classList.add('danger-flash');
-          if (!leftBlocked) {
-            spatialAlarm(-1);
-            speakGlasses("Left hokar ghum kar jao.");
-          } else if (!rightBlocked) {
-            spatialAlarm(1);
-            speakGlasses("Right hokar ghum kar jao.");
-          } else {
-            spatialAlarm(0);
-            speakGlasses("Ruko! Ghum kar jao.");
-          }
-        } else {
-          statusText.innerText = "👁️ Rasta Saaf • Bol kar kuch bhi puchein";
+          if (!leftBlocked) { spatialAlarm(-1, 1100); speakGlasses("Left hokar ghum kar jao."); }
+          else if (!rightBlocked) { spatialAlarm(1, 1100); speakGlasses("Right hokar ghum kar jao."); }
+          else { spatialAlarm(0, 1200); speakGlasses("Ruko! Ghum kar jao."); }
         }
       } catch (e) {}
     }
 
-    if (glassesOn) setTimeout(runGlassesRadar, 70);
+    if (glassesOn) setTimeout(runGlassesRadar, 50);
   }
 
-  // --- HUMAN-EYE GEMINI FLOOR & OBSTACLE SCAN ---
+  // --- MEMORY-AWARE GEMINI NAVIGATION & FLOOR SCAN ---
   async function scanHumanEyeScene() {
     if (!glassesOn || isGeminiBusy) return;
     isGeminiBusy = true;
 
-    const mode = document.getElementById('camMode').value;
-    const ctx = canvas.getContext('2d');
-    canvas.width = 320;
-    canvas.height = 240;
-
-    try {
-      if (mode === 'phone') ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      else ctx.drawImage(espStream, 0, 0, canvas.width, canvas.height);
-    } catch (e) { isGeminiBusy = false; return; }
-
-    const base64Image = canvas.toDataURL('image/jpeg', 0.5).split(',')[1];
+    let base64Image = "";
+    try { base64Image = captureFrameBase64(320, 240, 0.5); } catch (e) { isGeminiBusy = false; return; }
     const lang = document.getElementById('langSelect').value;
 
-    const humanEyePrompt = `Tum blind person ke smart glasses ho. Photo mein upar se neeche zameen (floor) tak dekho:
+    let prompt = "";
+    if (activeDestination) {
+      // Jab user kisi saved jagah (jaise Kitchen) jana chahta hai
+      prompt = `Tum blind person ke indoor memory navigator ho. User ko "${activeDestination.name}" tak pahunchna hai.
+Saved memory mein "${activeDestination.name}" ke nishan yeh hain: "${activeDestination.landmarks}".
+Abhi ke live camera frame ko dekho:
+1. Agar user "${activeDestination.name}" par pahunch gaya hai (saved landmarks match ho rahe hain), toh sirf ${lang} mein bolo: "Aap ${activeDestination.name} mein pahunch gaye hain."
+2. Warna live rasta dekh kar sirf ${lang} mein 6 shabdon mein guide karo ki ${activeDestination.name} ki taraf kaise badhna hai (jaise: "Seedha darwaze ki taraf chaliye", "Aage se Left mudiye", "Neeche khadda hai jump karo").`;
+    } else {
+      // Normal walking safety scan
+      prompt = `Tum blind person ke smart glasses ho. Photo mein upar se neeche zameen tak dekho:
 1. Agar rasta aur zameen saaf hai aur koi khatra nahi hai, toh sirf likho: SAFE
-2. Agar neeche khadda, seedhi, patthar ya saamne darwaza/deewar/gadi se takrane ka khatra hai, toh sirf ${lang} mein 5 shabdon mein action batao (jaise: "Neeche khadda hai, jump karo", "Left hokar ghum kar jao", "Ruko, darwaza band hai").`;
+2. Agar neeche khadda, seedhi, patthar ya saamne darwaza/deewar 5 feet ke andar hai, toh sirf ${lang} mein 5 shabdon mein action batao.`;
+    }
 
     try {
       const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`, {
@@ -584,7 +629,7 @@
         body: JSON.stringify({
           contents: [{
             parts: [
-              { text: humanEyePrompt },
+              { text: prompt },
               { inline_data: { mime_type: "image/jpeg", data: base64Image } }
             ]
           }]
@@ -593,32 +638,25 @@
       const data = await response.json();
       if (data.candidates && data.candidates[0].content) {
         const reply = data.candidates[0].content.parts[0].text.replace(/\*/g, '').trim();
-        if (!/^safe\.?$/i.test(reply)) {
-          spatialAlarm(0);
+        if (activeDestination && reply.toLowerCase().includes("pahunch gaye")) {
+          spatialAlarm(0, 800);
+          speakGlasses(reply, true);
+          activeDestination = null; // Destination reached!
+        } else if (!/^safe\.?$/i.test(reply)) {
+          if (!activeDestination) spatialAlarm(0, 1250);
           speakGlasses(reply, true);
         }
       }
-    } catch (e) {
-    } finally {
-      isGeminiBusy = false;
-    }
+    } catch (e) {} finally { isGeminiBusy = false; }
   }
 
   async function askGeminiVision(userPrompt) {
     speakGlasses("Dekh raha hoon...", true);
-    const mode = document.getElementById('camMode').value;
-    const ctx = canvas.getContext('2d');
-    canvas.width = 480;
-    canvas.height = 360;
-
-    try {
-      if (mode === 'phone') ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      else ctx.drawImage(espStream, 0, 0, canvas.width, canvas.height);
-    } catch (e) { return; }
-
-    const base64Image = canvas.toDataURL('image/jpeg', 0.65).split(',')[1];
+    let base64Image = "";
+    try { base64Image = captureFrameBase64(480, 360, 0.65); } catch (e) { return; }
     const lang = document.getElementById('langSelect').value;
-    const systemPrompt = `Tum blind person ke smart glasses ho. Photo dekh kar sirf ${lang} mein 2 chhoti lines mein saaf aur madadgar jawab do.`;
+    const savedNames = savedPlaces.map(p => `${p.name} (${p.landmarks})`).join("; ");
+    const systemPrompt = `Tum blind person ke smart glasses ho. Tumhari memory mein yeh jagah save hain: [${savedNames}]. Photo dekh kar sirf ${lang} mein 2 chhoti lines mein saaf jawab do.`;
 
     try {
       const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`, {
@@ -638,9 +676,7 @@
         const reply = data.candidates[0].content.parts[0].text.replace(/\*/g, '').trim();
         speakGlasses(reply, true);
       }
-    } catch (error) {
-      speakGlasses("Internet check karein.", true);
-    }
+    } catch (error) { speakGlasses("Internet check karein.", true); }
   }
 
   function toggleSmartGlasses() {
@@ -652,18 +688,17 @@
       document.body.classList.remove('danger-flash');
       powerBtn.classList.remove('active');
       powerBtn.innerText = "🕶️ SMART GLASSES CHALU KAREIN";
-      micStatus.innerText = "🎙️ Voice: Standby";
       speakGlasses("Drishti smart glasses band.", true);
     } else {
       glassesOn = true;
       keepScreenAwake();
       powerBtn.classList.add('active');
       powerBtn.innerText = "🛑 SMART GLASSES BAND KAREIN";
-      speakGlasses("Drishti smart glasses chalu. Bol kar dawai, rang, note, ya rasta puchein.", true);
+      speakGlasses("Smart glasses chalu. Jagah save karne ke liye bolein 'Yeh kitchen hai yaad rakho', ya jane ke liye bolein 'Kitchen jana hai'.", true);
 
       runGlassesRadar();
       scanHumanEyeScene();
-      visionLoopTimer = setInterval(scanHumanEyeScene, 2000);
+      visionLoopTimer = setInterval(scanHumanEyeScene, 1800);
       setTimeout(startHandsFreeMic, 2500);
     }
   }
