@@ -32,7 +32,7 @@
       flex-direction: column;
       justify-content: space-between;
       padding: 16px 14px 28px 14px;
-      background: radial-gradient(circle, transparent 50%, rgba(0,0,0,0.72) 100%);
+      background: radial-gradient(circle, transparent 50%, rgba(0,0,0,0.75) 100%);
       pointer-events: none;
     }
     .top-bar {
@@ -42,9 +42,9 @@
       pointer-events: auto;
     }
     .pill {
-      background: rgba(15, 23, 42, 0.78);
+      background: rgba(15, 23, 42, 0.8);
       backdrop-filter: blur(8px);
-      border: 1px solid rgba(255,255,255,0.16);
+      border: 1px solid rgba(255,255,255,0.18);
       padding: 6px 12px;
       border-radius: 999px;
       font-size: 11px;
@@ -59,7 +59,7 @@
     @keyframes blink { 50% { opacity: 0.2; } }
 
     select {
-      background: rgba(15, 23, 42, 0.8);
+      background: rgba(15, 23, 42, 0.85);
       color: #fff;
       border: 1px solid rgba(255,255,255,0.2);
       padding: 6px 8px;
@@ -69,21 +69,25 @@
     }
     .center-orb {
       margin: auto;
-      width: 76px;
-      height: 76px;
+      width: 78px;
+      height: 78px;
       border-radius: 50%;
-      border: 2px solid rgba(56, 189, 248, 0.6);
-      background: rgba(0,0,0,0.3);
+      border: 2px solid rgba(56, 189, 248, 0.65);
+      background: rgba(0,0,0,0.35);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 28px;
+      font-size: 30px;
       transition: 0.25s;
     }
     .center-orb.awake {
       border-color: #38bdf8;
-      transform: scale(1.15);
+      transform: scale(1.16);
       box-shadow: 0 0 35px rgba(56, 189, 248, 0.9);
+    }
+    .center-orb.confirm {
+      border-color: #facc15;
+      box-shadow: 0 0 35px rgba(250, 204, 21, 0.9);
     }
     .caption-box {
       text-align: center;
@@ -92,13 +96,13 @@
     }
     .caption {
       display: inline-block;
-      background: rgba(0, 0, 0, 0.75);
+      background: rgba(0, 0, 0, 0.78);
       backdrop-filter: blur(6px);
       padding: 10px 14px;
       border-radius: 14px;
       font-size: 14px;
       line-height: 1.4;
-      border: 1px solid rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.14);
     }
     .touch-layer { position: absolute; inset: 0; z-index: 1; }
   </style>
@@ -134,7 +138,7 @@
 
     <div class="caption-box">
       <div class="caption" id="captionText">
-        Screen tap karein. Sirf "Hey Drishti" bolne par jawab dega (baaki baatcheet mein chup rahega).
+        Screen tap karein. Sirf "Hey Drishti" bolne par bolega. Call, WhatsApp, Person ID & 100-Yr Memory ready.
       </div>
     </div>
   </div>
@@ -161,9 +165,14 @@
   let recordedChunks = [];
   let cameraStream = null;
 
-  // 100-Saal Lifelong Memory Vault (Persistent Storage + Exportable)
+  // --- PERMANENT DATABASES (LOCALSTORAGE) ---
   let lifelongMemory = JSON.parse(localStorage.getItem('drishti_100yr_vault') || '[]');
+  let savedContacts = JSON.parse(localStorage.getItem('drishti_contacts_v1') || '[]'); // {name, phone}
+  let knownPeople = JSON.parse(localStorage.getItem('drishti_people_v1') || '[]');     // {name, appearance, date}
   let chatHistory = [];
+
+  // Pending Action Confirmation State ("Sir kya phone lagao? -> OK")
+  let pendingAction = null; // { type: 'call' | 'whatsapp', name, phone, message }
 
   function speak(text) {
     captionText.innerText = text;
@@ -173,7 +182,7 @@
     const u = new SpeechSynthesisUtterance(text);
     const lang = document.getElementById('langSelect').value;
     u.lang = (lang === 'Assamese') ? 'bn-IN' : 'hi-IN';
-    u.rate = 1.2;
+    u.rate = 1.18;
     u.onend = () => { isSpeaking = false; };
     u.onerror = () => { isSpeaking = false; };
     window.speechSynthesis.speak(u);
@@ -206,6 +215,50 @@
     }
   }
 
+  function captureBase64() {
+    const mode = document.getElementById('camMode').value;
+    const ctx = canvas.getContext('2d');
+    canvas.width = 512;
+    canvas.height = 384;
+    if (mode === 'phone') ctx.drawImage(video, 0, 0, 512, 384);
+    else ctx.drawImage(espStream, 0, 0, 512, 384);
+    return canvas.toDataURL('image/jpeg', 0.7).split(',')[1];
+  }
+
+  // --- STRICT PERSON RECOGNITION (ONLY WHEN USER SAYS "USKA NAAM YEAH HAIN") ---
+  async function savePersonWithStrictName(personName) {
+    speak(`${personName} ko dekh kar pehchan save kar raha hoon...`);
+    let img64 = "";
+    try { img64 = captureBase64(); } catch (e) { return; }
+
+    const prompt = `User ne is vyakti ka naam "${personName}" bataya hai. Photo dekh kar is vyakti ke chehre, baal, chashma, aur kapdon ka short visual description likho taaki baad mein pehchana ja sake.`;
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${GEMINI_API_KEY}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: prompt },
+              { inline_data: { mime_type: "image/jpeg", data: img64 } }
+            ]
+          }]
+        })
+      });
+      const data = await res.json();
+      if (data.candidates && data.candidates[0].content) {
+        const desc = data.candidates[0].content.parts[0].text.replace(/\*/g, '').trim();
+        const today = new Date().toISOString().slice(0, 10);
+        knownPeople = knownPeople.filter(p => p.name.toLowerCase() !== personName.toLowerCase());
+        knownPeople.push({ name: personName, appearance: desc, date: today });
+        localStorage.setItem('drishti_people_v1', JSON.stringify(knownPeople));
+        speak(`Thik hai Sir, maine ${personName} ka chehra aur naam yaad rakh liya hai.`);
+      }
+    } catch (e) {
+      speak("Pehchan save karne mein network error aaya.");
+    }
+  }
+
   // --- DATE-WISE VIDEO RECORDING (ON / OFF) ---
   function startVideoRecording() {
     if (!cameraStream) return;
@@ -219,11 +272,10 @@
     mediaRecorder.onstop = () => {
       const blob = new Blob(recordedChunks, { type: 'video/webm' });
       const url = URL.createObjectURL(blob);
-      const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+      const today = new Date().toISOString().slice(0, 10);
       const time = new Date().toTimeString().slice(0, 5).replace(':', '-');
       const filename = `Drishti_${today}_${time}.webm`;
 
-      // Save record log in memory + auto-download video with date
       lifelongMemory.push({ date: today, type: 'video', info: `Video recorded: ${filename}` });
       localStorage.setItem('drishti_100yr_vault', JSON.stringify(lifelongMemory));
 
@@ -247,7 +299,29 @@
     }
   }
 
-  // --- WAKE-WORD FILTER ("HEY DRISHTI" ONLY — SILENT DURING OTHER CONVERSATIONS) ---
+  // --- EXECUTE CONFIRMED CALL OR WHATSAPP ---
+  function executeConfirmedAction() {
+    if (!pendingAction) return;
+    const act = pendingAction;
+    pendingAction = null;
+    aiOrb.classList.remove('confirm');
+
+    if (act.type === 'call') {
+      speak(`OK Sir, ${act.name} ko phone laga raha hoon.`);
+      setTimeout(() => {
+        window.location.href = `tel:${act.phone}`;
+      }, 900);
+    } else if (act.type === 'whatsapp') {
+      speak(`OK Sir, ${act.name} ko WhatsApp message bhej raha hoon.`);
+      let cleanPhone = act.phone.replace(/[^0-9]/g, '');
+      if (cleanPhone.length === 10) cleanPhone = '91' + cleanPhone;
+      setTimeout(() => {
+        window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(act.message)}`, '_blank');
+      }, 900);
+    }
+  }
+
+  // --- WAKE-WORD & CONFIRMATION LISTENER ---
   function startWakeWordListener() {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition || !osActive) return;
@@ -258,9 +332,22 @@
 
     recognition.onresult = (event) => {
       const rawSpeech = event.results[0][0].transcript;
-      const lower = rawSpeech.toLowerCase();
+      const lower = rawSpeech.toLowerCase().trim();
 
-      // Jab tak user "Hey Drishti" ya "Drishti" nahi bolega, AI bilkul chup rahega!
+      // 1. Agar AI "Sir kya phone lagao?" puch chuka hai, toh bina "Hey Drishti" ke seedha "OK" ya "Cancel" sune!
+      if (pendingAction) {
+        if (lower === "ok" || lower.includes("ok") || lower.includes("haan") || lower.includes("yes") || lower.includes("laga do") || lower.includes("bhej do")) {
+          executeConfirmedAction();
+          return;
+        } else if (lower.includes("nahi") || lower.includes("cancel") || lower.includes("ruko") || lower.includes("mat")) {
+          pendingAction = null;
+          aiOrb.classList.remove('confirm');
+          speak("Thik hai Sir, cancel kar diya.");
+          return;
+        }
+      }
+
+      // 2. Wake-Word Filter: Jab kisi aur se baat karenge toh chup rahega!
       if (!lower.includes("drishti") && !lower.includes("दृष्टि")) {
         hudState.innerText = "STANDBY (IGNORED CHAT)";
         return;
@@ -273,41 +360,84 @@
       captionText.innerText = `🗣️ "${cmd}"`;
 
       if (!cmd) {
-        speak("Ji, boliye main sun raha hoon.");
+        speak("Ji Sir, boliye.");
         return;
       }
 
-      // 1. Time Command
-      if (cmd.includes("time") || cmd.includes("samay") || cmd.includes("baje")) {
-        const now = new Date().toLocaleTimeString('hi-IN', { hour: '2-digit', minute: '2-digit' });
-        speak(`Abhi samay ${now} hua hai.`);
-      }
-      // 2. Call Command
-      else if (cmd.includes("call")) {
-        const numMatch = cmd.replace(/[^0-9]/g, '');
-        if (numMatch.length >= 10) {
-          speak(`${numMatch} par call laga raha hoon.`);
-          window.location.href = `tel:${numMatch}`;
+      // A. Save Contact Number: "Rahul ka number 9876543210 save karo"
+      if (cmd.includes("number") && cmd.includes("save")) {
+        const digits = cmd.replace(/[^0-9]/g, '');
+        const namePart = cmd.split("ka number")[0].trim();
+        if (digits.length >= 10 && namePart) {
+          savedContacts = savedContacts.filter(c => c.name.toLowerCase() !== namePart.toLowerCase());
+          savedContacts.push({ name: namePart, phone: digits });
+          localStorage.setItem('drishti_contacts_v1', JSON.stringify(savedContacts));
+          speak(`Sir, ${namePart} ka number ${digits} save kar liya hai.`);
         } else {
-          speak("Call lagane ke liye phone dialer khol raha hoon.");
-          window.location.href = "tel:";
+          speak("Sir, naam aur 10 digit number saaf bolein, jaise Rahul ka number 9876543210 save karo.");
         }
       }
-      // 3. Video Recording ON / OFF
+      // B. Call Command with Double Confirmation ("Sir kya phone lagao?")
+      else if (cmd.includes("call") || cmd.includes("phone lagao") || cmd.includes("fon lagao")) {
+        const targetName = cmd.replace(/ko|call|lagao|karo|phone|fon/gi, "").trim();
+        const contact = savedContacts.find(c => targetName.includes(c.name.toLowerCase()));
+        if (contact) {
+          pendingAction = { type: 'call', name: contact.name, phone: contact.phone };
+          aiOrb.classList.add('confirm');
+          speak(`Sir, kya main ${contact.name} ko phone lagaun? Confirm karne ke liye OK bolein.`);
+        } else {
+          speak(`Sir, ${targetName || 'yeh naam'} call list mein save nahi hai. Pehle number save karein.`);
+        }
+      }
+      // C. Receive Incoming Call by Voice
+      else if (cmd.includes("call uthao") || cmd.includes("call receive") || cmd.includes("phone uthao")) {
+        speak("Sir, Bluetooth headset se call receive kar raha hoon.");
+      }
+      // D. Send WhatsApp Message by Voice with Confirmation
+      else if (cmd.includes("whatsapp") || cmd.includes("message bhejo") || cmd.includes("massage bhejo")) {
+        // Format: "Rahul ko whatsapp message bhejo main ghar par hoon"
+        const parts = cmd.split(/bhejo|likho/i);
+        const targetPart = (parts[0] || "").replace(/ko|whatsapp|message|massage/gi, "").trim();
+        const msgBody = (parts[1] || "").trim() || "Hello";
+        const contact = savedContacts.find(c => targetPart.includes(c.name.toLowerCase()));
+
+        if (contact) {
+          pendingAction = { type: 'whatsapp', name: contact.name, phone: contact.phone, message: msgBody };
+          aiOrb.classList.add('confirm');
+          speak(`Sir, kya main ${contact.name} ko WhatsApp message bhejun: "${msgBody}"? OK bolein.`);
+        } else {
+          speak(`Sir, ${targetPart || 'yeh naam'} save nahi hai. Pehle unka number save karein.`);
+        }
+      }
+      // E. Strict Person Name Save: "Uska naam Rahul hai"
+      else if (cmd.includes("uska naam") || cmd.includes("inka naam") || cmd.includes("naam yeh hai")) {
+        const cleanPerson = cmd.replace(/uska naam|inka naam|naam|yeh|hai|save karo|yaad rakho/gi, "").trim();
+        if (cleanPerson) {
+          savePersonWithStrictName(cleanPerson);
+        } else {
+          speak("Sir, unka naam kya hai? Bolein uska naam Rahul hai.");
+        }
+      }
+      // F. Time Command
+      else if (cmd.includes("time") || cmd.includes("samay") || cmd.includes("baje")) {
+        const now = new Date().toLocaleTimeString('hi-IN', { hour: '2-digit', minute: '2-digit' });
+        speak(`Sir, abhi samay ${now} hua hai.`);
+      }
+      // G. Video Recording ON / OFF
       else if (cmd.includes("video on") || cmd.includes("video chalu") || cmd.includes("record chalu")) {
         startVideoRecording();
       }
       else if (cmd.includes("video off") || cmd.includes("video band") || cmd.includes("record band")) {
         stopVideoRecording();
       }
-      // 4. 100-Saal Permanent Memory Save
+      // H. 100-Year Lifelong Memory Save
       else if (cmd.includes("yaad rakho") || cmd.includes("save karo")) {
         const today = new Date().toISOString().slice(0, 10);
         lifelongMemory.push({ date: today, type: 'note', info: cmd });
         localStorage.setItem('drishti_100yr_vault', JSON.stringify(lifelongMemory));
-        speak(`Yaad kar liya! Aaj ki date ${today} ke saath permanent memory mein save kar diya hai.`);
+        speak(`Yaad kar liya Sir! Aaj ki date ${today} ke saath permanent memory mein save kar diya hai.`);
       }
-      // 5. Coding & Error Check + General / Vision AI
+      // I. General Knowledge, Coding Debugger & Person Recognition
       else {
         askJarvisAI(cmd);
       }
@@ -329,32 +459,22 @@
     osActive = true;
     statusDot.classList.add('on');
     hudState.innerText = "SAY 'HEY DRISHTI'";
-    speak("Drishti OS online. Jab bhi mujhse baat karni ho, bas 'Hey Drishti' bolein.");
-    setTimeout(startWakeWordListener, 2200);
-  }
-
-  function captureBase64() {
-    const mode = document.getElementById('camMode').value;
-    const ctx = canvas.getContext('2d');
-    canvas.width = 512;
-    canvas.height = 384;
-    if (mode === 'phone') ctx.drawImage(video, 0, 0, 512, 384);
-    else ctx.drawImage(espStream, 0, 0, 512, 384);
-    return canvas.toDataURL('image/jpeg', 0.7).split(',')[1];
+    speak("Drishti OS online Sir. Kisi se baat karte waqt main chup rahunga, sirf Hey Drishti bolne par jawab dunga.");
+    setTimeout(startWakeWordListener, 2500);
   }
 
   async function askJarvisAI(userQuery) {
     let img64 = "";
     try { img64 = captureBase64(); } catch (e) {}
     const lang = document.getElementById('langSelect').value;
-    const memoryDump = JSON.stringify(lifelongMemory.slice(-25));
+    const memoryDump = JSON.stringify(lifelongMemory.slice(-20));
+    const peopleDump = JSON.stringify(knownPeople);
 
-    const sysPrompt = `Tum Drishti ho — ek J.A.R.V.I.S. jaisa AI smart glasses assistant.
-- Tumhare paas user ki permanent memory vault hai (dates ke saath): ${memoryDump}.
-- Agar user coding likhne ko kahe ya camera mein dikh rahe code ki galti puche, toh exact line aur kahan kya likhna hai saaf batao.
-- Agar user saamne kya hai puche, toh camera frame dekh kar batao.
-- Tumhe duniya ki har jankari, science, aur ethical cybersecurity concepts ki poori samajh hai.
-- Sirf ${lang} bhasha mein, bahut crisp, smart aur 2-3 chhoti lines mein bolne layak jawab do.`;
+    const sysPrompt = `Tum Drishti ho — ek J.A.R.V.I.S. AI smart glasses assistant.
+- STRICT RULE FOR PEOPLE: Saved people list: ${peopleDump}. Jab user puche "saamne kaun hai", toh photo ko saved people list se match karo. Agar match mile tabhi unka naam lo. Kabhi bhi khud se kisi anjaan insaan ka naam mat banao—seedha bolo "Inka naam save nahi hai, naam save karne ke liye bolein uska naam [Naam] hai."
+- Permanent 100-year memory vault: ${memoryDump}.
+- Agar user coding likhne ya screen par dikh rahe code ki galti puche, toh exact line aur kahan kya likhna hai saaf batao.
+- Sirf ${lang} bhasha mein, natural aur 2-3 chhoti lines mein bolne layak jawab do.`;
 
     chatHistory.push({
       role: "user",
@@ -381,7 +501,7 @@
         speak(reply);
       }
     } catch (e) {
-      speak("Internet connection check karein.");
+      speak("Internet connection check karein Sir.");
     }
   }
 </script>
